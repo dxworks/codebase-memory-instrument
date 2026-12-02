@@ -1,0 +1,49 @@
+name: cbm
+id: cbm
+
+# Voyager 2: `start` runs once per mission; ${repo} is the mission target. The start script indexes every
+# repo folder in it (or the target itself if it is one repo) and writes results/<repoName>/.
+actions:
+  verify:
+    with:
+      requirements:
+        - name: Python 3.8+
+          min: 3.8.0
+          command:
+            windows: py -3 --version >nul 2>nul & if not errorlevel 1 (py -3 --version) else (python --version)
+            unix: if command -v python3 >/dev/null 2>&1; then python3 --version; else python --version; fi
+          match:
+            - 'Python (?<version>.+)'
+        # CBM DBs use generated columns: Python's SQLite must be 3.31+ to read them
+        - name: SQLite 3.31+ (in Python)
+          min: 3.31.0
+          command:
+            windows: py -3 --version >nul 2>nul & if not errorlevel 1 (py -3 -c "import sqlite3;print('SQLite',sqlite3.sqlite_version)") else (python -c "import sqlite3;print('SQLite',sqlite3.sqlite_version)")
+            unix: if command -v python3 >/dev/null 2>&1; then python3 -c "import sqlite3;print('SQLite',sqlite3.sqlite_version)"; else python -c "import sqlite3;print('SQLite',sqlite3.sqlite_version)"; fi
+          match:
+            - 'SQLite (?<version>.+)'
+
+  start:
+    parameters:
+      # Max indexing time per repo, in seconds (0 = no limit). On timeout CBM is stopped, the repo is marked failed.
+      timeout: '600'
+      # Passed to `cli index_repository`. full = all passes incl. semantic edges; fast = quickest.
+      options: '--mode full'
+    commands:
+      run-cbm:
+        id: run-cbm
+        dir: ${instrumentPath}
+        command:
+          windows: scripts\run.bat "${repo}" "${instrumentPath}" ${timeout} ${options}
+          unix: bash scripts/run.sh "${repo}" "${instrumentPath}" ${timeout} ${options}
+
+  clean:
+    with:
+      locations:
+        - source: ${instrumentDir}/results
+
+  pack:
+    with:
+      locations:
+        - source: ${instrumentDir}/results
+          destination: /results

@@ -2,7 +2,7 @@
 # Build the Voyager instrument zip from a codebase-memory-mcp release.
 # Usage: scripts/package.sh [cbm-tag|pinned|latest] [out-dir] [instrument-version]   (needs: gh, unzip, tar, zip, sha256sum|shasum)
 #   cbm-tag: default `pinned` = the tag in cbm.version. instrument-version: our semver (default 0.0.0-dev).
-# Output: <out-dir>/cbm-voyager.zip containing cbm/{instrument.yml, VERSION, CBM_VERSION, scripts/, bin/<rid>/, LICENSE*}
+# Output: <out-dir>/cbm-voyager.zip containing cbm/{instrument.v2.yml, VERSION, CBM_VERSION, scripts/, bin/<rid>/, LICENSE*}
 set -euo pipefail
 
 UPSTREAM="DeusData/codebase-memory-mcp"
@@ -62,7 +62,7 @@ mkdir -p "$stage/scripts" "$stage/results"
 cp "$root/scripts/run.sh" "$root/scripts/run.bat" "$root/scripts/export.py" "$stage/scripts/"
 chmod +x "$stage/scripts/run.sh"
 # Version line under `name:`, as the dxworks instruments do (our version; CBM's is in CBM_VERSION).
-awk -v v="$ours" '!/^version:/ {print} /^name:/ {print "version: " v}' "$root/instrument.yml" > "$stage/instrument.yml"
+awk -v v="$ours" '!/^version:/ {print} /^name:/ {print "version: " v}' "$root/instrument.v2.yml" > "$stage/instrument.v2.yml"
 echo "$ours" > "$stage/VERSION"
 echo "$version" > "$stage/CBM_VERSION"
 cp "$root/README.md" "$stage/README.md"

@@ -36,12 +36,13 @@ jobs:
       - name: Smoke test (linux-amd64, index a folder of repos, export)
         run: |
           mkdir -p smoke && unzip -q dist/cbm-voyager.zip -d smoke
-          grep -q "^version: ${{ steps.tag.outputs.semver }}$" smoke/cbm/instrument.yml
+          grep -q "^version: ${{ steps.tag.outputs.semver }}$" smoke/cbm/instrument.v2.yml
           # run: once style: a folder holding one repo (a copy of this one)
           mkdir -p smoke/target && git clone -q "$GITHUB_WORKSPACE" smoke/target/self
           bash smoke/cbm/scripts/run.sh "$PWD/smoke/target" "$PWD/smoke/cbm" 600 --mode full
           r=smoke/cbm/results/self
           test -s "$r/nodes.jsonl" && test -s "$r/edges.jsonl" && test -s "$r/summary.json" && test -s "$r/index.json"
+          test -s "$r/schema.json" && test -s "$r/tables/projects.jsonl"   # every DB table exported
           test ! -e smoke/cbm/.cbm-cache/self.db   # DB is an intermediate, deleted after export
           python3 -c "import json,sys; s=json.load(open('$r/summary.json')); print(s['files'], 'files', s['nodes'], 'nodes', s['edges'], 'edges'); sys.exit(0 if s['nodes'] > 0 else 1)"
 
