@@ -224,10 +224,12 @@ def main():
         },
         "warnings": warnings,
     }
-    meta = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "VERSION")
-    if os.path.exists(meta):
-        with open(meta, encoding="utf-8") as m:
-            summary["cbm_version"] = m.read().strip()
+    inst = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
+    for key, fname in (("cbm_version", "CBM_VERSION"), ("instrument_version", "VERSION")):
+        meta = os.path.join(inst, fname)
+        if os.path.exists(meta):
+            with open(meta, encoding="utf-8") as m:
+                summary[key] = m.read().strip()
     with open(os.path.join(out, "summary.json"), "w", encoding="utf-8") as f:
         json.dump(summary, f, indent=2, ensure_ascii=False)
         f.write("\n")
