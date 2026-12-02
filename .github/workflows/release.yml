@@ -1,0 +1,67 @@
+name: Create Voyager Release
+
+# Push a tag v<semver>-voyager (e.g. v0.0.0-voyager): package the CBM release pinned in cbm.version
+# (6 official binaries, SHA-256 checked against upstream checksums.txt), smoke-test on Linux,
+# publish cbm-voyager.zip as a GitHub release. Same tag scheme as the other dxworks instruments.
+on:
+  push:
+    tags:
+      - 'v*-voyager'
+
+permissions:
+  contents: write
+
+env:
+  GH_TOKEN: ${{ github.token }}
+
+jobs:
+  release:
+    name: Package and Release (Voyager)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Parse tag to semver
+        id: tag
+        run: |
+          semver=${GITHUB_REF_NAME#v}
+          semver=${semver%-voyager}
+          echo "semver=$semver" >> "$GITHUB_OUTPUT"
+          echo "cbm=$(tr -d '[:space:]' < cbm.version)" >> "$GITHUB_OUTPUT"
+
+      - name: Package (download + verify checksums + zip)
+        run: bash scripts/package.sh pinned dist "${{ steps.tag.outputs.semver }}"
+
+      - name: Smoke test (linux-amd64, index a folder of repos, export)
+        run: |
+          mkdir -p smoke && unzip -q dist/cbm-voyager.zip -d smoke
+          grep -q "^version: ${{ steps.tag.outputs.semver }}$" smoke/cbm/instrument.yml
+          # run: once style: a folder holding one repo (a copy of this one)
+          mkdir -p smoke/target && git clone -q "$GITHUB_WORKSPACE" smoke/target/self
+          bash smoke/cbm/scripts/run.sh "$PWD/smoke/target" "$PWD/smoke/cbm" 600 --mode full
+          r=smoke/cbm/results/self
+          test -s "$r/nodes.jsonl" && test -s "$r/edges.jsonl" && test -s "$r/summary.json" && test -s "$r/index.json"
+          test ! -e smoke/cbm/.cbm-cache/self.db   # DB is an intermediate, deleted after export
+          python3 -c "import json,sys; s=json.load(open('$r/summary.json')); print(s['files'], 'files', s['nodes'], 'nodes', s['edges'], 'edges'); sys.exit(0 if s['nodes'] > 0 else 1)"
+
+      - name: Ensure release notes file exists
+        run: |
+          notes="releaseNotes/v${{ steps.tag.outputs.semver }}.md"
+          [ -f "$notes" ] || { mkdir -p releaseNotes; echo "(auto-generated)" > "$notes"; }
+          {
+            echo
+            echo "Bundles [codebase-memory-mcp ${{ steps.tag.outputs.cbm }}](https://github.com/DeusData/codebase-memory-mcp/releases/tag/${{ steps.tag.outputs.cbm }}):"
+            echo "darwin-arm64, darwin-amd64, linux-amd64, linux-arm64 (static), windows-amd64, windows-arm64; SHA-256 checked against upstream checksums.txt."
+          } >> "$notes"
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_name }}
+          name: CBM ${{ steps.tag.outputs.semver }} (Voyager)
+          body_path: releaseNotes/v${{ steps.tag.outputs.semver }}.md
+          draft: false
+          prerelease: false
+          fail_on_unmatched_files: true
+          files: dist/cbm-voyager.zip

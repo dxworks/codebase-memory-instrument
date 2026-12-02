@@ -1,0 +1,33 @@
+name: Check for a new CBM release
+
+# Daily: if DeusData/codebase-memory-mcp has a newer release than cbm.version, open an issue (once per version).
+# To ship it: bump cbm.version, add releaseNotes/v<semver>.md, push tag v<semver>-voyager.
+on:
+  schedule:
+    - cron: "17 5 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+env:
+  GH_TOKEN: ${{ github.token }}
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compare pinned vs latest upstream
+        run: |
+          pinned="$(tr -d '[:space:]' < cbm.version)"
+          latest="$(gh release view -R DeusData/codebase-memory-mcp --json tagName -q .tagName)"
+          echo "pinned $pinned, upstream latest $latest"
+          [ "$pinned" = "$latest" ] && exit 0
+          title="New CBM release $latest (pinned: $pinned)"
+          if gh issue list -R "$GITHUB_REPOSITORY" --state open --search "in:title \"New CBM release $latest\"" --json number -q '.[].number' | grep -q .; then
+            echo "issue already open"; exit 0
+          fi
+          gh issue create -R "$GITHUB_REPOSITORY" --title "$title" --body "Upstream: https://github.com/DeusData/codebase-memory-mcp/releases/tag/$latest
+          To ship: set \`cbm.version\` to \`$latest\`, add \`releaseNotes/v<semver>.md\`, push tag \`v<semver>-voyager\`."
