@@ -12,7 +12,7 @@ Built for **Voyager 2.0.0** (`instrument.v2.yml`; Voyager 1.x is not supported).
 Or, for a Voyager full-release build, list it in `voyenv.yml`:
 ```yaml
   - name: dxworks/codebase-memory-instrument
-    tag: v0.0.0-voyager
+    tag: v0.0.1-voyager
     asset: cbm-voyager.zip
 ```
 Requirements: Python 3.8+ with SQLite 3.31+ (standard library only) for the export. The CBM binary is self-contained.
