@@ -31,8 +31,9 @@ asset() {
 }
 
 work="$(mktemp -d)"; trap 'rm -rf "$work"' EXIT
-# CBM_DL_CACHE=<dir>: keep downloads there and skip files already present (local rebuilds).
-dl="${CBM_DL_CACHE:-$work/download}"; stage="$work/stage/cbm"
+# CBM_DL_CACHE=<dir>: keep downloads in <dir>/<tag> and skip files already present (local rebuilds).
+# Per tag: the asset names are the same in every CBM release.
+dl="${CBM_DL_CACHE:-$work/download}/$tag"; stage="$work/stage/cbm"
 mkdir -p "$dl" "$stage/bin" "$out"; out="$(cd "$out" && pwd)"
 
 patterns=(-p checksums.txt)

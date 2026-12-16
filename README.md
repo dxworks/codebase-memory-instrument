@@ -1,7 +1,7 @@
 # codebase-memory-instrument (cbm-voyager)
 
 [codebase-memory-mcp](https://github.com/DeusData/codebase-memory-mcp) (CBM) packaged as a [Voyager](https://github.com/dxworks/voyager) instrument.
-CBM parses a repo with tree-sitter (60+ languages), resolves calls / imports / inheritance and stores a code graph in SQLite.
+CBM parses a repo with tree-sitter (165 grammars), resolves calls / imports / inheritance and stores a code graph in SQLite.
 This wrapper runs it once per repo and exports **every table of the DB** as human-readable JSON (no base64, no hex). The SQLite DB is only an intermediate on the machine running Voyager: it is read by `export.py`, then deleted; `results/` holds JSON only.
 Built for **Voyager 2.0.0** (`instrument.v2.yml`; Voyager 1.x is not supported).
 
@@ -33,8 +33,8 @@ Resilient to DB changes: nothing depends on CBM's table names except the friendl
 - Columns are found at run time; new columns appear automatically, missing ones give a warning (stderr + `summary.json` `warnings`), never a crash.
 - Skipped only by SQLite's own rules: virtual tables (CBM's full-text index `nodes_fts`) and their shadow tables. The index is contentless and is rebuilt from `nodes`; its `CREATE` statement stays in `schema.json`. Generated columns (`*_gen`) are recomputed by SQLite.
 - Values: JSON text columns (all values JSON objects/arrays, decided per column; `properties` always) are written as JSON. BLOBs become lists of numbers: signed bytes for `vector` columns (CBM's int8 embeddings, 768 per vector), unsigned bytes for any other BLOB (with a warning). `schema.json` records the encoding per column.
-- Lossless: rebuilding the DB from `schema.json` + the JSONL and comparing every row gives 0 differences (CBM 0.8.1–0.12.1 DBs and 18 mutated DBs).
-- Size: 0.8-1.3x the DB as JSON; vectors are up to ~60% of it (ripgrep: DB 21 MB, JSON 27 MB; petclinic: 5 MB, 4 MB). Zips well (both: 33 MB JSON -> 4 MB).
+- Lossless: rebuilding the DB from `schema.json` + the JSONL and comparing every row gives 0 differences (CBM 0.8.1–0.13.0 DBs and 18 mutated DBs).
+- Size: 0.8-1.3x the DB as JSON; vectors are up to ~60% of it (ripgrep: DB 21 MB, JSON 29 MB; petclinic: 6 MB, 4 MB). Zips well (both: 33 MB JSON -> 4 MB).
 
 Parameters:
 - `timeout` (default `600`): max indexing seconds per repo, `0` = no limit. On timeout CBM is stopped, that repo is marked failed, the others continue.
@@ -47,7 +47,7 @@ CBM's working dir (`CBM_CACHE_DIR`) is `.cbm-cache/` in the instrument folder, o
 | `instrument.v2.yml` | Voyager 2 manifest: `verify` (Python, SQLite), `start`, `clean`, `pack` (version line added at packaging) |
 | `scripts/run.sh`, `scripts/run.bat` | start scripts: pick the binary for OS/CPU; loop over the repos in the target (or the one repo), index, export the DB to JSON, delete the DB |
 | `scripts/export.py` | SQLite → JSONL for every table + schema.json + summary.json (stdlib only) |
-| `cbm.version` | the CBM release tag bundled (e.g. `v0.12.1`) |
+| `cbm.version` | the CBM release tag bundled (e.g. `v0.13.0`) |
 | `scripts/package.sh` | download that CBM release, verify SHA-256 against upstream `checksums.txt`, build `dist/cbm-voyager.zip` |
 | `.github/workflows/release.yml` | on tag `v<semver>-voyager`: package, smoke-test on Linux, publish the release with `cbm-voyager.zip` |
 | `.github/workflows/cbm-update-check.yml` | daily: opens an issue when upstream has a newer CBM release than `cbm.version` |
@@ -61,9 +61,9 @@ To release: set `cbm.version` if needed, add `releaseNotes/v<semver>.md`, then `
 ```bash
 scripts/package.sh                          # CBM from cbm.version, out dist/, instrument version 0.0.0-dev
 scripts/package.sh pinned dist 0.0.0        # args: [cbm-tag|pinned|latest] [out-dir] [instrument-version]
-CBM_DL_CACHE=~/.cache/cbm-dl scripts/package.sh   # keep downloads for rebuilds
+CBM_DL_CACHE=~/.cache/cbm-dl scripts/package.sh   # keep downloads (per CBM tag) for rebuilds
 ```
-Needs `gh`, `zip`, `unzip`, `tar`. The zip holds 6 binaries (~290 MB).
+Needs `gh`, `zip`, `unzip`, `tar`. The zip holds 6 binaries (~305 MB).
 
 ## Notes
 - Linux uses CBM's fully static `-portable` builds (no glibc dependency).
@@ -74,4 +74,4 @@ Needs `gh`, `zip`, `unzip`, `tar`. The zip holds 6 binaries (~290 MB).
 - `run.bat` (Windows) has not been run on Windows yet; macOS is tested with Voyager 2.0.0, Linux by the release smoke test.
 - Voyager 1.x is not supported (no `instrument.yml`).
 - Python 3.8+ with SQLite 3.31+ is required on the Voyager machine (export step).
-- One zip for all OSes (~290 MB): Voyager has no per-OS download step.
+- One zip for all OSes (~305 MB): Voyager has no per-OS download step.
